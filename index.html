@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#070b14">
+<title>化学双人抢答</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body {
+    height:100%; overflow:hidden; background:#070b14; color:#e8eefc;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    user-select:none; -webkit-user-select:none; touch-action:manipulation;
+  }
+  #app { position:relative; height:100%; display:flex; flex-direction:column; }
+
+  /* ===== 开始页 ===== */
+  #start {
+    position:absolute; inset:0; z-index:50;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:18px; padding:28px; text-align:center;
+    background:radial-gradient(circle at 50% 20%, #16224a 0%, #070b14 65%);
+  }
+  #start h1 {
+    font-size:clamp(26px,7vw,42px); font-weight:800; letter-spacing:2px;
+    background:linear-gradient(100deg,#2dd4bf,#818cf8 55%,#f472b6);
+    -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+  }
+  #start .sub { color:#8fa3c8; font-size:14px; line-height:1.8; }
+  .rules {
+    max-width:420px; width:100%; text-align:left;
+    background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08);
+    border-radius:16px; padding:16px 18px; font-size:13.5px; line-height:2; color:#b9c8e4;
+  }
+  .rules b { color:#e8eefc; }
+  .rules .k { color:#2dd4bf; font-weight:700; }
+  .rules .g { color:#f472b6; font-weight:700; }
+  .btn-main {
+    padding:16px 56px; border:none; border-radius:999px; cursor:pointer;
+    font-size:19px; font-weight:800; letter-spacing:3px; color:#04121a;
+    background:linear-gradient(100deg,#2dd4bf,#67e8f9);
+    box-shadow:0 8px 28px rgba(45,212,191,.35);
+    transition:transform .12s;
+  }
+  .btn-main:active { transform:scale(.96); }
+
+  /* ===== 顶栏 ===== */
+  #topbar {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:10px 16px 6px; flex:0 0 auto; font-variant-numeric:tabular-nums;
+  }
+  #qnum { font-size:13px; color:#6d84a8; letter-spacing:1px; }
+  #clock {
+    font-size:clamp(20px,5.5vw,30px); font-weight:800; color:#67e8f9;
+    min-width:3.2em; text-align:right; transition:color .2s;
+  }
+  #clock.urgent { color:#fb7185; animation:pulse .6s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.45} }
+
+  /* 计时条 */
+  #barwrap { height:5px; background:rgba(255,255,255,.07); flex:0 0 auto; margin:0 16px; border-radius:3px; overflow:hidden; }
+  #bar { height:100%; width:100%; border-radius:3px; background:linear-gradient(90deg,#22d3ee,#818cf8); transition:width .25s linear; }
+  #bar.urgent { background:linear-gradient(90deg,#fb7185,#f97316); }
+
+  /* ===== 题干 ===== */
+  #question {
+    flex:0 0 auto; padding:16px 20px 14px; text-align:center;
+    font-size:clamp(15px,4.1vw,20px); font-weight:600; line-height:1.65; color:#eaf1ff;
+    min-height:84px; display:flex; align-items:center; justify-content:center;
+  }
+
+  /* ===== 对战区（左右平分）===== */
+  #arena { flex:1 1 auto; display:flex; min-height:0; position:relative; }
+  #arena::before {
+    content:''; position:absolute; left:50%; top:6%; bottom:6%; width:2px;
+    transform:translateX(-1px);
+    background:linear-gradient(180deg,transparent,rgba(255,255,255,.18),transparent);
+  }
+  .side {
+    flex:1 1 50%; min-width:0; display:flex; flex-direction:column;
+    padding:8px 9px; gap:8px;
+  }
+  .side.left  { background:linear-gradient(160deg,rgba(34,211,238,.06),transparent 60%); }
+  .side.right { background:linear-gradient(200deg,rgba(244,114,182,.06),transparent 60%); }
+
+  .pname {
+    font-size:13px; font-weight:700; letter-spacing:1px;
+    display:flex; align-items:center; justify-content:center; gap:6px;
+    height:20px; flex:0 0 auto;
+  }
+  .left  .pname { color:#22d3ee; }
+  .right .pname { color:#f472b6; }
+
+  .opts { flex:1 1 auto; display:flex; flex-direction:column; gap:8px; min-height:0; }
+  .opt {
+    flex:1 1 0; min-height:0;
+    display:flex; align-items:center; gap:9px;
+    padding:0 11px; border-radius:13px; cursor:pointer;
+    background:rgba(255,255,255,.055);
+    border:1.5px solid rgba(255,255,255,.09);
+    transition:background .13s, border-color .13s, transform .1s;
+    overflow:hidden;
+  }
+  .opt:active { transform:scale(.975); }
+  .opt .tag {
+    flex:0 0 auto; width:24px; height:24px; border-radius:7px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:13px; font-weight:800;
+  }
+  .left  .opt .tag { background:rgba(34,211,238,.16); color:#67e8f9; }
+  .right .opt .tag { background:rgba(244,114,182,.16); color:#f9a8d4; }
+  .opt .txt {
+    font-size:clamp(13px,3.4vw,16px); font-weight:600; line-height:1.35;
+    color:#dbe6fa; word-break:break-word;
+  }
+
+  .left  .opt.correct { background:rgba(52,211,153,.28); border-color:#34d399; }
+  .right .opt.correct { background:rgba(52,211,153,.28); border-color:#34d399; }
+  .opt.correct .txt { color:#6ee7b7; }
+  .opt.wrong { background:rgba(248,113,113,.24); border-color:#f87171; }
+  .opt.wrong .txt { color:#fca5a5; }
+  .opt.locked { opacity:.38; }
+
+  .side.penalty { opacity:.55; }
+  .pen-badge {
+    position:absolute; top:2px; left:50%; transform:translateX(-50%);
+    font-size:11px; font-weight:800; color:#fca5a5; letter-spacing:1px;
+    opacity:0; transition:opacity .15s;
+  }
+  .pen-badge.show { opacity:1; }
+
+  /* ===== 计分板 ===== */
+  #scoreboard {
+    flex:0 0 auto; display:flex; align-items:center; justify-content:space-around;
+    padding:11px 16px calc(11px + env(safe-area-inset-bottom));
+    background:rgba(255,255,255,.035); border-top:1px solid rgba(255,255,255,.07);
+    font-variant-numeric:tabular-nums;
+  }
+  .score { display:flex; flex-direction:column; align-items:center; gap:1px; }
+  .score .lbl { font-size:11px; letter-spacing:1px; }
+  .score .val { font-size:clamp(24px,6.5vw,34px); font-weight:800; line-height:1.1; }
+  .score.l .lbl { color:#22d3ee; }
+  .score.l .val { color:#67e8f9; }
+  .score.r .lbl { color:#f472b6; }
+  .score.r .val { color:#f9a8d4; }
+
+  /* ===== 结算页 ===== */
+  #end {
+    position:absolute; inset:0; z-index:40; display:none;
+    flex-direction:column; align-items:center; justify-content:center; gap:16px;
+    padding:28px; text-align:center;
+    background:radial-gradient(circle at 50% 25%, #16224a 0%, #070b14 70%);
+  }
+  #end.show { display:flex; }
+  #winner { font-size:clamp(26px,8vw,44px); font-weight:900; letter-spacing:2px; }
+  #finalScore { display:flex; gap:34px; font-variant-numeric:tabular-nums; margin-top:4px; }
+  #finalScore > div { display:flex; flex-direction:column; gap:3px; }
+  #finalScore .n { font-size:12px; letter-spacing:2px; }
+  #finalScore .v { font-size:36px; font-weight:900; }
+  #finalScore .l .n { color:#22d3ee; } #finalScore .l .v { color:#67e8f9; }
+  #finalScore .r .n { color:#f472b6; } #finalScore .r .v { color:#f9a8d4; }
+  #endDetail { font-size:13px; color:#8fa3c8; line-height:1.9; }
+
+  /* 浮动提示 */
+  #toast {
+    position:absolute; left:50%; top:44%; transform:translate(-50%,-50%) scale(.85);
+    z-index:60; padding:12px 30px; border-radius:14px; pointer-events:none;
+    font-size:20px; font-weight:900; letter-spacing:2px; opacity:0;
+    transition:opacity .18s, transform .18s;
+    backdrop-filter:blur(6px);
+  }
+  #toast.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  #toast.ok  { background:rgba(52,211,153,.9); color:#04211a; }
+  #toast.no  { background:rgba(248,113,113,.9); color:#2b0606; }
+  #toast.nt  { background:rgba(148,163,184,.9); color:#0b1220; }
+
+  @media (orientation:landscape) {
+    #question { min-height:64px; padding:10px 24px; }
+    .opt .txt { font-size:15px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- 开始页 -->
+  <div id="start">
+    <h1>化学双人抢答</h1>
+    <div class="sub">高中化学 · 同屏对战 · 30 题</div>
+    <div class="rules">
+      <div>· 屏幕<span class="k">左半边</span>归玩家 1，<span class="g">右半边</span>归玩家 2</div>
+      <div>· 同一道题，<b>谁先答对谁得分</b>，答对后本题结束</div>
+      <div>· 答对 <b>+10 分</b>，答错 <b>-5 分</b>并锁定 2 秒</div>
+      <div>· 每题限时 <b>15 秒</b>，超时无人得分</div>
+      <div>· 30 题结束后比分高者获胜</div>
+    </div>
+    <button class="btn-main" id="btnStart">开 始</button>
+  </div>
+
+  <!-- 顶栏 -->
+  <div id="topbar">
+    <div id="qnum">第 1 / 30 题</div>
+    <div id="clock">15</div>
+  </div>
+  <div id="barwrap"><div id="bar"></div></div>
+
+  <!-- 题干 -->
+  <div id="question">准备中…</div>
+
+  <!-- 对战区 -->
+  <div id="arena">
+    <div class="side left" id="sideL">
+      <div class="pname"><span id="nameL">玩家 1</span></div>
+      <div class="opts" id="optsL"></div>
+    </div>
+    <div class="side right" id="sideR">
+      <div class="pname"><span id="nameR">玩家 2</span></div>
+      <div class="opts" id="optsR"></div>
+    </div>
+  </div>
+
+  <!-- 计分板 -->
+  <div id="scoreboard">
+    <div class="score l"><div class="lbl">玩家 1</div><div class="val" id="scoreL">0</div></div>
+    <div class="score r"><div class="lbl">玩家 2</div><div class="val" id="scoreR">0</div></div>
+  </div>
+
+  <!-- 结算页 -->
+  <div id="end">
+    <div id="winner">—</div>
+    <div id="finalScore">
+      <div class="l"><div class="n">玩家 1</div><div class="v" id="finalL">0</div></div>
+      <div class="r"><div class="n">玩家 2</div><div class="v" id="finalR">0</div></div>
+    </div>
+    <div id="endDetail"></div>
+    <button class="btn-main" id="btnAgain">再 来 一 局</button>
+  </div>
+
+  <div id="toast"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ============ 题库：高中化学 30 题 ============ */
+  const QUESTIONS = [
+    { q: '下列物质中，属于电解质的是？', o: ['蔗糖', '酒精', '氯化钠', '二氧化碳'], a: 2 },
+    { q: '摩尔质量的单位是？', o: ['g', 'mol', 'g/mol', 'mol/L'], a: 2 },
+    { q: '元素周期表中第 ⅠA 族（除氢外）的元素统称为？', o: ['碱金属', '卤素', '稀有气体', '碱土金属'], a: 0 },
+    { q: '阿伏加德罗常数约为？', o: ['6.02×10²³', '3.01×10²³', '1.6×10⁻¹⁹', '9.0×10¹⁶'], a: 0 },
+    { q: '标准状况下，1 mol 任何气体的体积约为？', o: ['11.2 L', '22.4 L', '24 L', '44.8 L'], a: 1 },
+    { q: '甲烷的化学式是？', o: ['CH₄', 'C₂H₄', 'C₂H₂', 'C₂H₆'], a: 0 },
+    { q: '乙烯分子中含有的官能团是？', o: ['羟基', '碳碳双键', '羧基', '醛基'], a: 1 },
+    { q: '下列气体中能使澄清石灰水变浑浊的是？', o: ['O₂', 'N₂', 'CO₂', 'H₂'], a: 2 },
+    { q: '氧化还原反应中，失去电子的物质被？', o: ['还原', '氧化', '中和', '水解'], a: 1 },
+    { q: '常温下 pH = 7 的溶液呈？', o: ['酸性', '碱性', '中性', '无法判断'], a: 2 },
+    { q: '下列物质中含有离子键的是？', o: ['H₂O', 'NaCl', 'CO₂', 'CH₄'], a: 1 },
+    { q: '钠通常保存在？', o: ['水中', '煤油中', '空气中', '酒精中'], a: 1 },
+    { q: '乙醇（酒精）的官能团是？', o: ['羟基 —OH', '羧基 —COOH', '醛基 —CHO', '酯基 —COO—'], a: 0 },
+    { q: '乙酸与乙醇在浓硫酸催化下反应生成？', o: ['乙醛', '乙酸乙酯', '乙烯', '乙醚'], a: 1 },
+    { q: '金属活动性顺序中，下列金属活动性最强的是？', o: ['铜', '铁', '锌', '钾'], a: 3 },
+    { q: '酸碱中和反应的实质是？', o: ['H⁺ + OH⁻ → H₂O', 'Na⁺ + Cl⁻ → NaCl', 'H₂ + O₂ → H₂O', 'CO₂ + H₂O → H₂CO₃'], a: 0 },
+    { q: '铁生锈主要与下列哪组物质有关？', o: ['氧气和二氧化碳', '氧气和水', '氮气和水', '二氧化碳和水'], a: 1 },
+    { q: '碳酸钙的化学式是？', o: ['CaO', 'Ca(OH)₂', 'CaCO₃', 'CaSO₄'], a: 2 },
+    { q: '硫酸铜溶液呈什么颜色？', o: ['浅绿色', '蓝色', '黄色', '无色'], a: 1 },
+    { q: '下列物质属于混合物的是？', o: ['空气', '氧气', '蒸馏水', '氯化钠'], a: 0 },
+    { q: '苯的分子式是？', o: ['C₆H₆', 'C₆H₁₂', 'C₆H₁₄', 'C₅H₁₀'], a: 0 },
+    { q: '浓硫酸不具有下列哪种性质？', o: ['吸水性', '脱水性', '强氧化性', '可燃性'], a: 3 },
+    { q: '铝与氢氧化钠溶液反应，生成的气体是？', o: ['氧气', '氢气', '二氧化氮', '一氧化碳'], a: 1 },
+    { q: '下列反应属于加成反应的是？', o: ['乙烯使溴水褪色', '乙醇燃烧', '甲烷与氯气光照', '乙酸与碳酸钠反应'], a: 0 },
+    { q: '氯化氢气体溶于水后形成的溶液？', o: ['不导电', '能导电', '呈碱性', '呈中性'], a: 1 },
+    { q: '决定元素化学性质的主要是？', o: ['质子数', '中子数', '最外层电子数', '电子层数'], a: 2 },
+    { q: '下列物质中，属于强电解质的是？', o: ['醋酸', '氨水', '硫酸钡', '蔗糖'], a: 2 },
+    { q: '1 mol 水（H₂O）的质量约为？', o: ['18 g', '16 g', '2 g', '36 g'], a: 0 },
+    { q: '下列离子中，在无色溶液中能大量共存的一组是？', o: ['Cu²⁺、Cl⁻', 'Fe³⁺、SCN⁻', 'Na⁺、NO₃⁻', 'H⁺、OH⁻'], a: 2 },
+    { q: '实验室制取氧气的常用方法是？', o: ['加热高锰酸钾', '电解水', '分离液态空气', '加热碳酸钙'], a: 0 }
+  ];
+
+  /* ============ 常量 ============ */
+  const TOTAL_TIME = 15;     // 每题秒数
+  const PENALTY_MS = 2000;   // 答错锁定
+  const SCORE_RIGHT = 10;
+  const SCORE_WRONG = -5;
+
+  /* ============ DOM ============ */
+  const $ = (id) => document.getElementById(id);
+  const elStart = $('start'), elEnd = $('end');
+  const elQnum = $('qnum'), elClock = $('clock'), elBar = $('bar');
+  const elQuestion = $('question');
+  const elOptsL = $('optsL'), elOptsR = $('optsR');
+  const elSideL = $('sideL'), elSideR = $('sideR');
+  const elScoreL = $('scoreL'), elScoreR = $('scoreR');
+  const elToast = $('toast');
+
+  /* ============ 状态 ============ */
+  let deck = [];            // 打乱后的题目
+  let idx = 0;              // 当前题号
+  let scoreL = 0, scoreR = 0;
+  let correctCount = 0, wrongCount = 0;
+  let locked = false;       // 本题是否已结束
+  let penaltyL = 0, penaltyR = 0;  // 解锁时间戳
+  let timeLeft = TOTAL_TIME;
+  let tickTimer = null;
+  let running = false;
+
+  /* ============ 音效 ============ */
+  let actx = null;
+  function beep(freq, dur, type, gain) {
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = actx.createOscillator(), g = actx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.value = freq;
+      g.gain.value = gain || 0.08;
+      osc.connect(g); g.connect(actx.destination);
+      const t = actx.currentTime;
+      g.gain.setValueAtTime(g.gain.value, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.start(t); osc.stop(t + dur);
+    } catch (e) { /* 静默 */ }
+  }
+  const sfxOk = () => { beep(880, .12, 'sine', .09); setTimeout(() => beep(1320, .16, 'sine', .08), 90); };
+  const sfxNo = () => { beep(180, .22, 'sawtooth', .07); };
+  const sfxTick = () => { beep(1200, .04, 'square', .03); };
+  const sfxEnd = () => { beep(660, .14, 'sine', .08); setTimeout(() => beep(880, .14, 'sine', .08), 130); setTimeout(() => beep(1100, .26, 'sine', .09), 270); };
+
+  /* ============ 工具 ============ */
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  let toastTimer = null;
+  function toast(text, kind) {
+    elToast.textContent = text;
+    elToast.className = 'show ' + (kind || 'nt');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { elToast.className = ''; }, 900);
+  }
+
+  function updateScore() {
+    elScoreL.textContent = scoreL;
+    elScoreR.textContent = scoreR;
+  }
+
+  /* ============ 渲染一道题 ============ */
+  const TAGS = ['A', 'B', 'C', 'D'];
+
+  function renderQuestion() {
+    const item = deck[idx];
+    elQnum.textContent = '第 ' + (idx + 1) + ' / ' + deck.length + ' 题';
+    elQuestion.textContent = item.q;
+
+    elOptsL.innerHTML = '';
+    elOptsR.innerHTML = '';
+    elOptsL.style.pointerEvents = 'auto';
+    elOptsR.style.pointerEvents = 'auto';
+    elSideL.classList.remove('penalty');
+    elSideR.classList.remove('penalty');
+
+    for (let i = 0; i < item.o.length; i++) {
+      elOptsL.appendChild(makeOpt(i, item.o[i], 'L'));
+      elOptsR.appendChild(makeOpt(i, item.o[i], 'R'));
+    }
+
+    locked = false;
+    timeLeft = TOTAL_TIME;
+    elClock.textContent = timeLeft;
+    elClock.classList.remove('urgent');
+    elBar.classList.remove('urgent');
+    elBar.style.width = '100%';
+  }
+
+  function makeOpt(i, text, side) {
+    const d = document.createElement('div');
+    d.className = 'opt';
+    const tag = document.createElement('div');
+    tag.className = 'tag';
+    tag.textContent = TAGS[i];
+    const tx = document.createElement('div');
+    tx.className = 'txt';
+    tx.textContent = text;
+    d.appendChild(tag);
+    d.appendChild(tx);
+    d.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      onAnswer(side, i);
+    });
+    d._idx = i;
+    return d;
+  }
+
+  /* ============ 答题 ============ */
+  function onAnswer(side, chosen) {
+    if (!running || locked) return;
+
+    const now = Date.now();
+    if (side === 'L' && now < penaltyL) return;
+    if (side === 'R' && now < penaltyR) return;
+
+    const item = deck[idx];
+    const isRight = chosen === item.a;
+    const container = side === 'L' ? elOptsL : elOptsR;
+    const node = container.children[chosen];
+    if (!node) return;
+
+    if (isRight) {
+      locked = true;
+      correctCount++;
+      node.classList.add('correct');
+
+      if (side === 'L') { scoreL += SCORE_RIGHT; elOptsR.style.pointerEvents = 'none'; }
+      else { scoreR += SCORE_RIGHT; elOptsL.style.pointerEvents = 'none'; }
+      updateScore();
+
+      sfxOk();
+      toast((side === 'L' ? '玩家 1' : '玩家 2') + ' 答对  +10', 'ok');
+
+      // 另一侧闪烁正确答案
+      const other = side === 'L' ? elOptsR : elOptsL;
+      if (other.children[item.a]) other.children[item.a].classList.add('correct');
+
+      setTimeout(nextQuestion, 1050);
+    } else {
+      wrongCount++;
+      node.classList.add('wrong');
+      sfxNo();
+
+      if (side === 'L') {
+        scoreL = Math.max(0, scoreL + SCORE_WRONG);
+        penaltyL = now + PENALTY_MS;
+        elSideL.classList.add('penalty');
+        elOptsL.style.pointerEvents = 'none';
+        setTimeout(() => {
+          elSideL.classList.remove('penalty');
+          if (!locked) elOptsL.style.pointerEvents = 'auto';
+        }, PENALTY_MS);
+      } else {
+        scoreR = Math.max(0, scoreR + SCORE_WRONG);
+        penaltyR = now + PENALTY_MS;
+        elSideR.classList.add('penalty');
+        elOptsR.style.pointerEvents = 'none';
+        setTimeout(() => {
+          elSideR.classList.remove('penalty');
+          if (!locked) elOptsR.style.pointerEvents = 'auto';
+        }, PENALTY_MS);
+      }
+      updateScore();
+      toast('答错  -5', 'no');
+
+      setTimeout(() => { node.classList.remove('wrong'); }, 480);
+    }
+  }
+
+  /* ============ 计时 ============ */
+  function startTimer() {
+    stopTimer();
+    tickTimer = setInterval(() => {
+      if (locked) return;
+      timeLeft -= 1;
+
+      if (timeLeft <= 5 && timeLeft > 0) {
+        elClock.classList.add('urgent');
+        elBar.classList.add('urgent');
+        sfxTick();
+      }
+      if (timeLeft < 0) timeLeft = 0;
+
+      elClock.textContent = timeLeft;
+      elBar.style.width = ((timeLeft / TOTAL_TIME) * 100) + '%';
+
+      if (timeLeft <= 0) {
+        locked = true;
+        stopTimer();
+        elOptsL.style.pointerEvents = 'none';
+        elOptsR.style.pointerEvents = 'none';
+        sfxNo();
+        toast('时间到  无人得分', 'nt');
+        setTimeout(nextQuestion, 950);
+      }
+    }, 1000);
+  }
+
+  function stopTimer() {
+    if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+  }
+
+  /* ============ 流程 ============ */
+  function nextQuestion() {
+    stopTimer();
+    idx++;
+    if (idx >= deck.length) { finish(); return; }
+    renderQuestion();
+    startTimer();
+  }
+
+  function startGame() {
+    deck = shuffle(QUESTIONS);
+    idx = 0;
+    scoreL = 0; scoreR = 0;
+    correctCount = 0; wrongCount = 0;
+    penaltyL = 0; penaltyR = 0;
+    running = true;
+    updateScore();
+
+    elStart.style.display = 'none';
+    elEnd.classList.remove('show');
+
+    renderQuestion();
+    startTimer();
+  }
+
+  function finish() {
+    running = false;
+    stopTimer();
+
+    const elW = $('winner');
+    if (scoreL > scoreR) {
+      elW.textContent = '玩家 1 获胜';
+      elW.style.color = '#67e8f9';
+    } else if (scoreR > scoreL) {
+      elW.textContent = '玩家 2 获胜';
+      elW.style.color = '#f9a8d4';
+    } else {
+      elW.textContent = '平 局';
+      elW.style.color = '#a5b4fc';
+    }
+
+    $('finalL').textContent = scoreL;
+    $('finalR').textContent = scoreR;
+    $('endDetail').innerHTML =
+      deck.length + ' 题 · 答对 ' + correctCount + ' 次 · 答错 ' + wrongCount + ' 次<br>' +
+      '分差 ' + Math.abs(scoreL - scoreR) + ' 分';
+
+    elEnd.classList.add('show');
+    sfxEnd();
+  }
+
+  /* ============ 绑定 ============ */
+  $('btnStart').addEventListener('click', startGame);
+  $('btnAgain').addEventListener('click', startGame);
+
+  // 防止双击缩放
+  document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+})();
+</script>
+</body>
+</html>
